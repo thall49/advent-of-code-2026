@@ -16,6 +16,10 @@ void parse(std::vector<int> &vals, std::string fname) {
 }
 
 int main(int argc, char**argv) {
+    if (argc != 2) {
+        std::println("Usage: ./part[] fname");
+        return 1;
+    }
     std::string fname = std::string(argv[1]);
     std::vector<int> vals;
     parse(vals, fname);
