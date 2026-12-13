@@ -46,12 +46,9 @@ int search(const std::vector<std::vector<char>> &grid) {
                         continue;
                     }
 
-                    else if (!check(grid, k - col_offset, j + row_offset)) {
+                    if (!check(grid, k - col_offset, h + row_offset)) {
                         continue;
                     }
-                    std::println("({},{}), ({},{}), ({},{}), ({},{})",
-                    i, j, k, h, i - col_offset, j + row_offset, k - col_offset, j + row_offset
-                    );
                     count++;
                 }
             }
