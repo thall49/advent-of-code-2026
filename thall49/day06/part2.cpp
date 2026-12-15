@@ -6,16 +6,20 @@
 #include <queue>
 #include <algorithm>
 #include <set>
-#include <cmath>
+#include <limits>
+#include <Eigen/Dense>
 using Point = std::pair<int, int>;
 
 class Graph {
     public:
         Graph(std::string);
-        Point find_postition(int);
+        void get_coords(int);
     private:
+        void make_coords();
         int get_distance(int, int);
         std::vector<std::vector<int>> adjacency_list;
+        std::vector<Point> coords;
+        std::vector<int> corners;
 };
 
 Graph::Graph(std::string fname) {
@@ -39,6 +43,15 @@ Graph::Graph(std::string fname) {
             adjacency_list[vert].push_back(node);
         }
     }
+
+    for (size_t i = 0; i < adjacency_list.size(); ++i) {
+        if (adjacency_list[i].size() == 2) {
+            corners.push_back(i);
+        }
+    }
+
+    coords.resize(adjacency_list.size(), {-1, -1});
+    make_coords();
 }
 
 int Graph::get_distance(int start, int target) {
@@ -71,53 +84,52 @@ int Graph::get_distance(int start, int target) {
     return -1;
 }
 
-Point Graph::find_postition(int target) {
-    std::set<Point> poss_1;
-    std::set<Point> poss_2;
-    std::set<Point> poss_3;
+void Graph::make_coords() {
+    int c1 = corners[0];
+    int min_d = std::numeric_limits<int>::max();
+    int c2 = -1;
 
-    int one = get_distance(0, target - 1);
-    int two = get_distance(1, target - 1);
-    int three = get_distance(2, target - 1);
-
-
-    for (int dx = -one; dx <= one; ++dx) {
-        int dy = one - std::abs(dx);
-
-        poss_1.insert({47 + dx, 30 + dy});
-        poss_1.insert({47 + dx, 30 - dy});
+    for (size_t i = 1; i < corners.size(); ++i) {
+        int dist = get_distance(c1, corners[i]);
+        if (dist <= min_d) {
+            c2 = corners[i];
+            min_d = dist;
+        }
     }
 
-    for (int dx = -two; dx <= two; ++dx) {
-        int dy = two - std::abs(dx);
+    for (size_t i = 0; i < adjacency_list.size(); ++i) {
+        int d1 = get_distance(c1, i);
+        int d2 = get_distance(c2, i);
 
-        poss_2.insert({29 + dx, 59 + dy});
-        poss_2.insert({29 + dx, 59 - dy});
+        coords[i].first = (d1 - d2 + min_d) / 2;
+        coords[i].second =  d1 - coords[i].first;
     }
-
-    for (int dx = -three; dx <= three; ++dx) {
-        int dy = three - std::abs(dx);
-
-        poss_3.insert({56 + dx, 35 + dy});
-        poss_3.insert({56 + dx, 35 - dy});
-    }
-
-
-    std::set<Point> result1, result2;
-    std::set_intersection(
-        poss_1.begin(), poss_1.end(),
-        poss_2.begin(), poss_2.end(),
-        std::inserter(result1, result1.begin())
-    );
-    std::set_intersection(
-        result1.begin(), result1.end(),
-        poss_3.begin(), poss_3.end(),
-        std::inserter(result2, result2.begin())
-    );
-
-    std::println("{} options", result2.size());
-    return *result2.begin();
 }
+
+void Graph::get_coords(int target) {
+    auto [x1, y1] = coords[0];
+    auto [x2, y2] = coords[1];
+    auto [x3, y3] = coords[2];
+    
+    Eigen::Matrix3d X;
+    X << x1, x2, x3,
+         y1, y2, y3,
+         1,   1,  1;
+
+    Eigen::MatrixXd Y(2, 3);
+    Y << 47, 29, 56,
+         30, 59, 35;
+
+    auto [x, y] = coords[target - 1];
+    Eigen::Vector3d z;
+    z << x, y , 1;
+
+    Eigen::MatrixXd Ab(2, 3); 
+    Ab = Y * X.inverse();
+
+    std::println("Point {}", Ab * z);
+}
+
 
 int main(int argc, char** argv) {
     if (argc != 2) {
@@ -127,9 +139,7 @@ int main(int argc, char** argv) {
 
     std::string fname(argv[1]);
     Graph g(fname);
-
-    auto ans = g.find_postition(2026);
-    std::println("Position: ({},{})", ans.first, ans.second);
+    g.get_coords(2026);
 
     return 0;
 }
